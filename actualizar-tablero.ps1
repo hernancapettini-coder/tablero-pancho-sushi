@@ -89,6 +89,7 @@ try {
 
   # 3. Subir a Netlify
   $token = Get-Variable2 "NETLIFY_TOKEN"
+  if ($token) { $token = $token.Trim() }
   if (-not $token) { Write-Registro "Página armada en sitio\index.html, pero no se subió: falta la variable NETLIFY_TOKEN ($res)"; exit 0 }
   $h = @{ Authorization = "Bearer $token" }
   if (-not $publicado) {

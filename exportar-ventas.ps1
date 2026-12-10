@@ -14,6 +14,7 @@ if (-not $key) { $key = [Environment]::GetEnvironmentVariable("0000_API_KEY", "P
 if (-not $key) { $key = [Environment]::GetEnvironmentVariable("0000_API_KEY", "Machine") }
 if (-not $key) { $key = [Environment]::GetEnvironmentVariable("0000_API_KEY", "User") }
 if (-not $key) { throw "No encuentro la clave de Odoo (ODOO_API_KEY o 0000_API_KEY)" }
+$key = $key.Trim()  # por si al pegarla quedó un espacio o un salto de línea
 
 function Invoke-Odoo($model, $method, $argsList, $kw = @{}) {
   $body = @{ jsonrpc = "2.0"; method = "call"; id = 1; params = @{ service = "object"; method = "execute_kw"; args = @($db, $uid, $key, $model, $method, $argsList, $kw) } } | ConvertTo-Json -Depth 20 -Compress
