@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Ventas · Pancho Sushi Gessel</title>
+<script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+<style>
+:root{--fg:#1f1e1d;--muted:#6b6862;--bg:#f6f4f0;--panel:#fff;--line:#e4e0d8;--grid:#efece6;--ok:#2f7d4f;--bad:#b3413a;--c0:#d9622b;--c1:#2f6db5;--c2:#7a8b3c;--cmp:#c9c3b8;--tip:#fff;--r:10px}
+@media (prefers-color-scheme: dark){:root{--fg:#ecebe8;--muted:#a19e97;--bg:#1b1a19;--panel:#252422;--line:#3a3835;--grid:#302e2b;--ok:#5fbf86;--bad:#e2756c;--c0:#ef8a55;--c1:#6ea2e6;--c2:#a8b866;--cmp:#5c5953;--tip:#2e2d2a}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.ps{max-width:1200px;margin:0 auto;padding:20px 16px 40px;display:flex;flex-direction:column;gap:18px}
+h1{font:400 28px/1.2 Georgia,"Times New Roman",serif;margin:0 0 6px}
+.lede{margin:0;color:var(--muted)} .lede b{color:var(--fg);font-weight:600}
+.act{font-size:13px;color:var(--muted);margin:4px 0 0}
+.controls{display:flex;flex-wrap:wrap;gap:8px}
+select{font:inherit;color:var(--fg);background-color:var(--panel);border:1px solid var(--line);border-radius:8px;padding:7px 10px}
+.seg{display:inline-flex;align-items:stretch;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--panel)}
+.seg-l{display:flex;align-items:center;padding:0 10px;font-size:13px;color:var(--muted)}
+.seg button{font:inherit;font-size:14px;border:0;border-left:1px solid var(--line);background:transparent;color:var(--fg);padding:7px 12px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--c0);color:#fff}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.card h3{margin:0;font-size:13px;color:var(--muted);font-weight:600}
+.card h2{margin:0;font-size:17px;font-weight:600}
+.big{font:400 28px/1.2 Georgia,"Times New Roman",serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.delta{font-size:13px;color:var(--muted)} .up{color:var(--ok)} .down{color:var(--bad)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+.sub{margin:0 0 4px;font-size:13px;color:var(--muted)}
+.chart{position:relative;min-height:220px}
+.chart svg{display:block}
+.chart text{fill:var(--muted);font-size:12px}
+.chart .domain{stroke:var(--line)} .chart .tick line{stroke:var(--grid)}
+.tip{position:absolute;pointer-events:none;background:var(--tip);border:1px solid var(--line);box-shadow:0 4px 14px rgba(0,0,0,.15);border-radius:8px;padding:6px 9px;font-size:13px;white-space:nowrap;z-index:2}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--muted)}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.empty{margin:0;color:var(--muted);font-size:13px;padding:14px 0}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{font-size:12px;color:var(--muted);font-weight:600}
+.n{text-align:right}
+.aviso{margin:0;padding:14px;border:1px dashed var(--line);border-radius:var(--r);color:var(--muted)}
+details{font-size:13px;color:var(--muted)} summary{cursor:pointer}
+.lock{max-width:340px;width:calc(100% - 32px);margin:18vh auto 0;padding:24px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);display:flex;flex-direction:column;gap:12px}
+.lock input{font:inherit;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg)}
+.lock button{font:inherit;font-weight:600;padding:9px;border:0;border-radius:8px;background:var(--c0);color:#fff;cursor:pointer}
+.lock .err{color:var(--bad);font-size:13px;margin:0}
+</style>
+</head>
+<body>
+
+<form class="lock" id="bloqueo" hidden>
+  <h1>Ventas · Pancho Sushi</h1>
+  <label for="clave">Contraseña</label>
+  <input id="clave" type="password" autocomplete="current-password" required>
+  <button type="submit">Entrar</button>
+  <p class="err" id="clave-error" hidden>Contraseña incorrecta.</p>
+</form>
+
+<main class="ps" id="tablero" hidden>
+  <header>
+    <h1>Ventas · Pancho Sushi Gessel</h1>
+    <p class="lede"><span id="lede-periodo"></span> se vendieron <b id="lede-ventas"></b> en <b id="lede-pedidos"></b> pedidos<span id="lede-cmp"></span>.</p>
+    <p class="act" id="actualizado"></p>
+  </header>
+
+  <div class="controls">
+    <select id="f-periodo" aria-label="Período">
+      <option value="hoy">Hoy</option><option value="ayer">Ayer</option><option value="7d">Últimos 7 días</option>
+      <option value="30d">Últimos 30 días</option><option value="mes">Este mes</option><option value="todo">Todo</option>
+    </select>
+    <select id="f-local" aria-label="Local">
+      <option value="">Los dos locales</option><option value="Gessel 1">Gessel 1</option><option value="Gessel 2">Gessel 2</option>
+    </select>
+    <div class="seg" id="f-comp" role="group" aria-label="Comparar con" hidden>
+      <span class="seg-l">Comparar con</span>
+      <button type="button" data-comp="1">Día anterior</button>
+      <button type="button" data-comp="7">Semana anterior</button>
+    </div>
+  </div>
+
+  <p class="aviso" id="aviso-vacio" hidden>No hay ventas en este período. Probá con otro período u otro local.</p>
+
+  <section class="cards">
+    <div class="card"><h3>Ventas</h3><span class="big" id="k-ventas"></span><span class="delta" id="d-ventas"></span></div>
+    <div class="card"><h3>Pedidos</h3><span class="big" id="k-pedidos"></span><span class="delta" id="d-pedidos"></span></div>
+    <div class="card"><h3>Ticket promedio</h3><span class="big" id="k-ticket"></span><span class="delta" id="d-ticket"></span></div>
+    <div class="card"><h3>Unidades vendidas</h3><span class="big" id="k-unidades"></span><span class="delta" id="d-unidades"></span></div>
+    <div class="card"><h3>Panchos vendidos</h3><span class="big" id="k-panchos"></span><span class="delta" id="d-panchos"></span><span class="delta" id="p-panchos"></span></div>
+  </section>
+
+  <section class="grid">
+    <div class="card"><h2>Ventas por día</h2>
+      <div class="legend"><span><i class="sw" style="background:var(--c0)"></i>Gessel 1</span><span><i class="sw" style="background:var(--c1)"></i>Gessel 2</span></div>
+      <div class="chart" id="g-dia"></div></div>
+    <div class="card"><h2>¿A qué hora se vende más?</h2><p class="sub">Ventas según la hora del pedido<span id="sub-hora"></span>.</p>
+      <div class="legend" id="leg-hora"></div>
+      <div class="chart" id="g-hora"></div></div>
+    <div class="card"><h2>Productos más vendidos</h2><p class="sub">Por importe vendido, con las unidades entre paréntesis. Los 10 primeros.</p><div class="chart" id="g-prod"></div></div>
+    <div class="card"><h2>Medios de pago</h2><p class="sub">Cuánto entró por cada forma de pago.</p><div class="chart" id="g-medio"></div></div>
+  </section>
+
+  <section class="card"><h2>Comparación entre locales</h2>
+    <div class="tw"><table><thead><tr><th>Local</th><th class="n">Ventas</th><th class="n">Pedidos</th><th class="n">Ticket promedio</th><th class="n">% de las ventas</th></tr></thead><tbody id="t-local"></tbody></table></div>
+  </section>
+
+  <section class="card"><h2>Últimos pedidos</h2><p class="sub">Los 15 más recientes del período y local elegidos.</p>
+    <div class="tw"><table><thead><tr><th>Pedido</th><th>Fecha</th><th class="n">Hora</th><th>Local</th><th>Cajero</th><th class="n">Total</th></tr></thead><tbody id="t-ped"></tbody></table></div>
+  </section>
+
+  <details><summary>Qué significa cada número</summary>
+    <ul>
+      <li><b>Ventas</b>: total cobrado en el Punto de Venta, con descuentos y devoluciones ya restados.</li>
+      <li><b>Pedidos</b>: cantidad de tickets cobrados, sin contar devoluciones.</li>
+      <li><b>Ticket promedio</b>: ventas divididas por la cantidad de pedidos.</li>
+      <li><b>Panchos vendidos</b>: unidades de productos de la categoría "Pancho Sushi", incluidos los que van dentro de un combo. No cuenta las cortesías (panchos cobrados a $0).</li>
+      <li>La flecha compara con el período anterior del mismo largo. Para Hoy y Ayer, el botón "Comparar con" elige si se compara con el día anterior o con el mismo día de la semana anterior.</li>
+      <li>Los datos se copian de Odoo cada hora, de 12 a 2 h. Las horas son de Argentina.</li>
+    </ul>
+  </details>
+</main>
+
+<script>const DATOS = /*__DATOS__*/null;</script>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const loc = d3.formatLocale({decimal: ',', thousands: '.', grouping: [3], currency: ['$ ', '']});
+  const f0 = loc.format(',.0f');
+  const num = (v) => f0(v || 0);
+  const money = (v) => (v < 0 ? '-' : '') + '$ ' + f0(Math.abs(v || 0));
+  const corto = (v) => { const a = Math.abs(v); if (a >= 1e6) return '$ ' + loc.format(',.1~f')(v / 1e6) + ' M'; if (a >= 1e3) return '$ ' + f0(v / 1e3) + ' mil'; return money(v); };
+  const pct = (v) => loc.format('.0%')(v || 0);
+  const pctSigno = (v) => loc.format('+.0%')(v);
+  const iso = (d) => d.toISOString().slice(0, 10);
+  const mas = (s, n) => { const d = new Date(s + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return iso(d); };
+  const hoy = () => iso(new Date(Date.now() - 3 * 3600e3));
+  const fechaCorta = (s) => +s.slice(8, 10) + '/' + +s.slice(5, 7);
+  const fechaLarga = (s) => s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4);
+  const LOCALES = ['Gessel 1', 'Gessel 2'];
+  const COLORES = ['var(--c0)', 'var(--c1)', 'var(--c2)'];
+  const color = (l) => COLORES[Math.max(0, LOCALES.indexOf(l) >= 0 ? LOCALES.indexOf(l) : 2)];
+  const NOMBRES = {hoy: ['Hoy', 'el mismo día de la semana pasada'], ayer: ['Ayer', 'el mismo día de la semana anterior'], '7d': ['En los últimos 7 días', 'los 7 días anteriores'], '30d': ['En los últimos 30 días', 'los 30 días anteriores'], mes: ['En lo que va del mes', 'el mismo tramo del mes pasado'], todo: ['Desde que hay registros', null]};
+
+  let D = null;
+  const S = {periodo: '7d', local: '', comp: 1};
+  try { Object.assign(S, JSON.parse(localStorage.getItem('ps-filtros') || '{}')); } catch (e) {}
+  if (!NOMBRES[S.periodo]) S.periodo = '7d';
+  if (S.comp !== 1 && S.comp !== 7) S.comp = 1;
+  const DIAS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+  const diaCorto = (s) => DIAS[new Date(s + 'T12:00:00Z').getUTCDay()] + ' ' + fechaCorta(s);
+  const unDia = () => S.periodo === 'hoy' || S.periodo === 'ayer';
+
+  function rango(periodo) {
+    const h = hoy();
+    let r;
+    if (periodo === 'hoy' || periodo === 'ayer') {
+      const d = periodo === 'hoy' ? h : mas(h, -1), a = mas(d, -S.comp);
+      r = {desde: d, hasta: d, antDesde: a, antHasta: a, nombre: NOMBRES[periodo][0], nombreAnt: S.comp === 1 ? 'el día anterior' : 'el mismo día de la semana anterior'};
+      return r;
+    }
+    else if (periodo === '30d') r = {desde: mas(h, -29), hasta: h, antDesde: mas(h, -59), antHasta: mas(h, -30)};
+    else if (periodo === 'mes') {
+      const ini = h.slice(0, 8) + '01', finAnt = mas(ini, -1);
+      const dia = Math.min(+h.slice(8, 10), +finAnt.slice(8, 10));
+      r = {desde: ini, hasta: h, antDesde: finAnt.slice(0, 8) + '01', antHasta: finAnt.slice(0, 8) + String(dia).padStart(2, '0')};
+    } else if (periodo === 'todo') {
+      const fs = D.pedidos.map((p) => p.fecha).sort();
+      r = {desde: fs[0] || h, hasta: fs.length && fs[fs.length - 1] > h ? fs[fs.length - 1] : h};
+    } else r = {desde: mas(h, -6), hasta: h, antDesde: mas(h, -13), antHasta: mas(h, -7)};
+    [r.nombre, r.nombreAnt] = NOMBRES[periodo];
+    return r;
+  }
+  const filtrar = (rows, desde, hasta) => rows.filter((x) => x.fecha >= desde && x.fecha <= hasta && (!S.local || x.local === S.local));
+  const dias = (a, b) => { const o = []; for (let d = a; d <= b && o.length < 800; d = mas(d, 1)) o.push(d); return o; };
+  const locales = () => { const s = new Set(LOCALES); D.pedidos.forEach((p) => p.local && s.add(p.local)); return S.local ? [S.local] : [...s]; };
+  const sum = (a, f) => d3.sum(a, f);
+
+  // Pancho vendido: producto de la categoría "Pancho Sushi" cobrado con precio (a $0 es cortesía y no cuenta).
+  const esPancho = (l) => /Pancho Sushi/.test(l.categoria || '') && l.total !== 0;
+  function totales(desde, hasta) {
+    const ps = filtrar(D.pedidos, desde, hasta), ls = filtrar(D.lineas, desde, hasta);
+    const ventas = sum(ps, (p) => p.total), n = ps.filter((p) => p.total > 0).length;
+    return {ventas, pedidos: n, ticket: n ? ventas / n : 0, unidades: sum(ls, (l) => l.cantidad), panchos: sum(ls.filter(esPancho), (l) => l.cantidad), dias: new Set(ps.map((p) => p.fecha)).size};
+  }
+
+  function vacio(el, t) { const p = document.createElement('p'); p.className = 'empty'; p.textContent = t; el.replaceChildren(p); }
+  function tooltip(el) {
+    const t = document.createElement('div'); t.className = 'tip'; t.hidden = true; el.append(t);
+    return {
+      show(x, y, lineas) {
+        t.replaceChildren(...lineas.map((l, i) => { const d = document.createElement('div'); d.textContent = l; if (!i) d.style.fontWeight = '600'; return d; }));
+        t.hidden = false;
+        t.style.left = Math.max(0, Math.min(el.clientWidth - t.offsetWidth, x - t.offsetWidth / 2)) + 'px';
+        t.style.top = Math.max(0, y - t.offsetHeight - 8) + 'px';
+      },
+      hide() { t.hidden = true; }
+    };
+  }
+  function barras(el, {cats, series, valor, etiqueta, aria, tip}) {
+    const W = Math.max(240, el.clientWidth || 0), H = 220;
+    const tot = cats.map((c) => d3.sum(series, (s) => Math.max(0, valor(c, s.key))));
+    const ymax = d3.max(tot) || 0;
+    if (!ymax) return vacio(el, 'Sin ventas en este período.');
+    const y = d3.scaleLinear().domain([0, ymax]).nice(4), ticks = y.ticks(4);
+    const m = {t: 10, r: 6, b: 22, l: (d3.max(ticks, (t) => corto(t).length) || 4) * 7 + 10};
+    y.range([H - m.b, m.t]);
+    const x = d3.scaleBand().domain(cats).range([m.l, W - m.r]).padding(0.2);
+    const cada = Math.max(1, Math.ceil(cats.length / Math.max(1, Math.floor((W - m.l) / 46))));
+    const svg = d3.create('svg').attr('width', W).attr('height', H).attr('role', 'img').attr('aria-label', aria);
+    svg.append('g').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).tickValues(ticks).tickFormat(corto).tickSize(-(W - m.l - m.r))).call((g) => g.select('.domain').remove());
+    svg.append('g').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).tickValues(cats.filter((c, i) => i % cada === 0)).tickFormat(etiqueta).tickSizeOuter(0));
+    cats.forEach((c) => { let acc = 0; series.forEach((s) => { const v = Math.max(0, valor(c, s.key)); if (!v) return; svg.append('rect').attr('x', x(c)).attr('width', x.bandwidth()).attr('y', y(acc + v)).attr('height', y(acc) - y(acc + v)).attr('rx', 2).style('fill', s.color); acc += v; }); });
+    el.replaceChildren(svg.node());
+    const tt = tooltip(el);
+    cats.forEach((c, i) => svg.append('rect').attr('x', x(c) - (x.step() - x.bandwidth()) / 2).attr('width', x.step()).attr('y', m.t).attr('height', H - m.b - m.t).style('fill', 'transparent')
+      .on('pointerenter pointermove', () => tt.show(x(c) + x.bandwidth() / 2, y(tot[i]), tip(c))).on('pointerleave', () => tt.hide()));
+  }
+  // Barras de a dos: la del período elegido (color) y la de comparación (gris).
+  function barrasComp(el, {cats, va, vb, etiqueta, aria, tip}) {
+    const W = Math.max(240, el.clientWidth || 0), H = 220;
+    const ymax = d3.max(cats, (c) => Math.max(va(c), vb ? vb(c) : 0)) || 0;
+    if (!ymax) return vacio(el, 'Sin ventas en este período.');
+    const y = d3.scaleLinear().domain([0, ymax]).nice(4), ticks = y.ticks(4);
+    const m = {t: 10, r: 6, b: 22, l: (d3.max(ticks, (t) => corto(t).length) || 4) * 7 + 10};
+    y.range([H - m.b, m.t]);
+    const x = d3.scaleBand().domain(cats).range([m.l, W - m.r]).padding(0.18);
+    const xi = d3.scaleBand().domain(vb ? ['b', 'a'] : ['a']).range([0, x.bandwidth()]).padding(0.08);
+    const cada = Math.max(1, Math.ceil(cats.length / Math.max(1, Math.floor((W - m.l) / 46))));
+    const svg = d3.create('svg').attr('width', W).attr('height', H).attr('role', 'img').attr('aria-label', aria);
+    svg.append('g').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).tickValues(ticks).tickFormat(corto).tickSize(-(W - m.l - m.r))).call((g) => g.select('.domain').remove());
+    svg.append('g').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).tickValues(cats.filter((c, i) => i % cada === 0)).tickFormat(etiqueta).tickSizeOuter(0));
+    const barra = (c, k, v, col) => { if (v > 0) svg.append('rect').attr('x', x(c) + xi(k)).attr('width', xi.bandwidth()).attr('y', y(v)).attr('height', y(0) - y(v)).attr('rx', 2).style('fill', col); };
+    cats.forEach((c) => { if (vb) barra(c, 'b', vb(c), 'var(--cmp)'); barra(c, 'a', va(c), 'var(--c0)'); });
+    el.replaceChildren(svg.node());
+    const tt = tooltip(el);
+    cats.forEach((c) => svg.append('rect').attr('x', x(c) - (x.step() - x.bandwidth()) / 2).attr('width', x.step()).attr('y', m.t).attr('height', H - m.b - m.t).style('fill', 'transparent')
+      .on('pointerenter pointermove', () => tt.show(x(c) + x.bandwidth() / 2, y(Math.max(va(c), vb ? vb(c) : 0)), tip(c))).on('pointerleave', () => tt.hide()));
+  }
+  function hbarras(el, {rows, label, valor, texto, aria, tip, color}) {
+    const W = Math.max(240, el.clientWidth || 0), rh = 30, top = rows.slice(0, 10), max = d3.max(top, valor) || 0;
+    if (!top.length || max <= 0) return vacio(el, 'Sin ventas en este período.');
+    const ml = Math.min(W * 0.45, d3.max(top, (r) => label(r).length) * 7 + 10);
+    const mr = d3.max(top, (r) => texto(r).length) * 7 + 10;
+    const maxChars = Math.max(4, Math.floor((ml - 10) / 7));
+    const x = d3.scaleLinear().domain([0, max]).range([0, Math.max(10, W - ml - mr)]);
+    const svg = d3.create('svg').attr('width', W).attr('height', top.length * rh).attr('role', 'img').attr('aria-label', aria);
+    el.replaceChildren(svg.node());
+    const tt = tooltip(el);
+    top.forEach((r, i) => {
+      const g = svg.append('g').attr('transform', `translate(0,${i * rh})`), l = label(r), w = x(Math.max(0, valor(r)));
+      g.append('text').attr('x', ml - 8).attr('y', rh / 2).attr('dy', '0.35em').attr('text-anchor', 'end').text(l.length > maxChars ? l.slice(0, maxChars - 1) + '…' : l);
+      g.append('rect').attr('x', ml).attr('y', 5).attr('height', rh - 10).attr('width', w).attr('rx', 2).style('fill', color);
+      g.append('text').attr('x', ml + w + 6).attr('y', rh / 2).attr('dy', '0.35em').text(texto(r));
+      g.append('rect').attr('width', W).attr('height', rh).style('fill', 'transparent').on('pointerenter pointermove', () => tt.show(ml + w / 2, i * rh + 4, tip(r))).on('pointerleave', () => tt.hide());
+    });
+  }
+  const td = (t, n) => { const c = document.createElement('td'); c.textContent = t; if (n) c.className = 'n'; return c; };
+  const trMsg = (t, cols) => { const tr = document.createElement('tr'); const c = td(t); c.colSpan = cols; tr.append(c); return tr; };
+
+  function delta(el, v, nombreAnt) {
+    el.className = 'delta';
+    el.replaceChildren();
+    if (!nombreAnt) return;
+    if (v == null) { el.textContent = 'Sin ventas en ' + nombreAnt + ' para comparar'; return; }
+    el.className = 'delta ' + (v > 0.005 ? 'up' : v < -0.005 ? 'down' : '');
+    el.textContent = (v > 0.005 ? '▲ ' : v < -0.005 ? '▼ ' : '') + pctSigno(v) + ' contra ' + nombreAnt;
+  }
+
+  function render() {
+    const r = rango(S.periodo);
+    const a = totales(r.desde, r.hasta);
+    const b = r.antDesde ? totales(r.antDesde, r.antHasta) : null;
+    const cambio = (k) => (b && b[k] ? (a[k] - b[k]) / Math.abs(b[k]) : null);
+
+    $('f-comp').hidden = !unDia();
+    document.querySelectorAll('#f-comp button').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.comp === S.comp)));
+    $('lede-periodo').textContent = r.nombre;
+    $('lede-ventas').textContent = money(a.ventas);
+    $('lede-pedidos').textContent = num(a.pedidos);
+    $('lede-cmp').textContent = cambio('ventas') != null && r.nombreAnt ? ', ' + pctSigno(cambio('ventas')) + ' contra ' + r.nombreAnt : '';
+    $('aviso-vacio').hidden = a.pedidos > 0 || a.ventas !== 0;
+
+    $('k-ventas').textContent = money(a.ventas);
+    $('k-pedidos').textContent = num(a.pedidos);
+    $('k-ticket').textContent = money(a.ticket);
+    $('k-unidades').textContent = num(a.unidades);
+    $('k-panchos').textContent = num(a.panchos);
+    ['ventas', 'pedidos', 'ticket', 'unidades', 'panchos'].forEach((k) => delta($('d-' + k), cambio(k), r.nombreAnt));
+    $('p-panchos').textContent = a.dias > 1 ? 'Promedio: ' + num(a.panchos / a.dias) + ' por día con ventas' : '';
+    $('p-panchos').hidden = !(a.dias > 1);
+
+    // Ventas por día
+    const ps = filtrar(D.pedidos, r.desde, r.hasta), locs = locales();
+    const porDia = d3.rollup(ps, (v) => d3.sum(v, (p) => p.total), (p) => p.fecha, (p) => p.local);
+    const vd = (f, l) => (porDia.get(f) && porDia.get(f).get(l)) || 0;
+    const panchosDia = d3.rollup(filtrar(D.lineas, r.desde, r.hasta).filter(esPancho), (v) => d3.sum(v, (l) => l.cantidad), (l) => l.fecha);
+    barras($('g-dia'), {cats: dias(r.desde, r.hasta), series: locs.map((l) => ({key: l, color: color(l)})), valor: vd, etiqueta: fechaCorta, aria: 'Ventas por día, separadas por local',
+      tip: (f) => [fechaLarga(f), ...locs.map((l) => l + ': ' + money(vd(f, l))), ...(locs.length > 1 ? ['Total: ' + money(d3.sum(locs, (l) => vd(f, l)))] : []), 'Panchos vendidos: ' + num(panchosDia.get(f) || 0)]});
+
+    // Ventas por hora, comparadas con el día o período anterior
+    const agrupar = (rows) => d3.rollup(rows, (v) => ({ventas: d3.sum(v, (p) => p.total), pedidos: v.filter((p) => p.total > 0).length}), (p) => +p.hora);
+    const porHora = agrupar(ps);
+    const porHoraAnt = r.antDesde ? agrupar(filtrar(D.pedidos, r.antDesde, r.antHasta)) : null;
+    // Las horas de 0 a 5 se muestran al final (después de las 23), como continuación de la noche.
+    const orden = (h) => (h < 6 ? h + 24 : h);
+    const hs = [...porHora.keys(), ...(porHoraAnt ? porHoraAnt.keys() : [])].map(orden);
+    const k0 = hs.length ? Math.min(...hs) : 11, k1 = hs.length ? Math.max(...hs) : 23;
+    const vacioH = {ventas: 0, pedidos: 0};
+    const vh = (h) => porHora.get(h) || vacioH, vhAnt = (h) => (porHoraAnt && porHoraAnt.get(h)) || vacioH;
+    const nomA = unDia() ? (S.periodo === 'hoy' ? 'Hoy, ' : 'Ayer, ') + diaCorto(r.desde) : 'Período elegido';
+    const nomB = unDia() ? diaCorto(r.antDesde) : 'Período anterior';
+    $('sub-hora').textContent = porHoraAnt ? ', comparadas con ' + r.nombreAnt : '';
+    const leg = (texto, col) => { const s = document.createElement('span'); const i = document.createElement('i'); i.className = 'sw'; i.style.background = col; s.append(i, texto); return s; };
+    $('leg-hora').replaceChildren(...(porHoraAnt ? [leg(nomA, 'var(--c0)'), leg(nomB, 'var(--cmp)')] : []));
+    const lineaHora = (nom, x) => nom + ': ' + money(x.ventas) + ' (' + num(x.pedidos) + ' pedidos)';
+    barrasComp($('g-hora'), {
+      cats: d3.range(k0, k1 + 1).map((k) => k % 24), va: (h) => vh(h).ventas, vb: porHoraAnt ? (h) => vhAnt(h).ventas : null, etiqueta: (h) => h + ' h',
+      aria: 'Ventas según la hora del día' + (porHoraAnt ? ', comparadas con ' + r.nombreAnt : ''),
+      tip: (h) => ['De ' + h + ' a ' + ((h + 1) % 24) + ' h', lineaHora(nomA, vh(h)), ...(porHoraAnt ? [lineaHora(nomB, vhAnt(h))] : [])]
+    });
+
+    // Productos
+    const ls = filtrar(D.lineas, r.desde, r.hasta), totL = d3.sum(ls, (l) => l.total);
+    const prods = d3.rollups(ls, (v) => ({ventas: d3.sum(v, (l) => l.total), cantidad: d3.sum(v, (l) => l.cantidad)}), (l) => l.producto)
+      .map(([producto, x]) => ({producto, ...x, share: totL ? x.ventas / totL : 0})).sort((p, q) => q.ventas - p.ventas);
+    hbarras($('g-prod'), {rows: prods, label: (x) => x.producto, valor: (x) => x.ventas, color: 'var(--c0)', texto: (x) => corto(x.ventas) + ' (' + num(x.cantidad) + ')', aria: 'Productos más vendidos',
+      tip: (x) => [x.producto, money(x.ventas) + ' · ' + pct(x.share) + ' de las ventas', num(x.cantidad) + ' unidades']});
+
+    // Medios de pago
+    const pg = filtrar(D.pagos, r.desde, r.hasta), totP = d3.sum(pg, (p) => p.monto);
+    const medios = d3.rollups(pg, (v) => d3.sum(v, (p) => p.monto), (p) => p.medio).map(([medio, monto]) => ({medio, monto, share: totP ? monto / totP : 0})).sort((p, q) => q.monto - p.monto);
+    hbarras($('g-medio'), {rows: medios, label: (x) => x.medio, valor: (x) => x.monto, color: 'var(--c1)', texto: (x) => corto(x.monto) + ' · ' + pct(x.share), aria: 'Cobros por medio de pago',
+      tip: (x) => [x.medio, money(x.monto), pct(x.share) + ' de lo cobrado']});
+
+    // Tabla por local
+    const totV = d3.sum(ps, (p) => p.total);
+    $('t-local').replaceChildren(...locs.map((l) => {
+      const v = ps.filter((p) => p.local === l), ventas = d3.sum(v, (p) => p.total), n = v.filter((p) => p.total > 0).length;
+      const tr = document.createElement('tr'); tr.append(td(l), td(money(ventas), 1), td(num(n), 1), td(money(n ? ventas / n : 0), 1), td(pct(totV ? ventas / totV : 0), 1)); return tr;
+    }));
+
+    // Últimos pedidos
+    const clave = (p) => p.fecha + String(p.hora).padStart(2, '0') + p.pedido;
+    const ult = ps.slice().sort((p, q) => clave(q).localeCompare(clave(p))).slice(0, 15);
+    $('t-ped').replaceChildren(...(ult.length ? ult.map((p) => { const tr = document.createElement('tr'); tr.append(td(p.pedido), td(fechaLarga(p.fecha)), td(String(p.hora), 1), td(p.local), td(p.cajero || ''), td(money(p.total), 1)); return tr; }) : [trMsg('Sin pedidos en este período.', 6)]));
+  }
+
+  function iniciar(datos) {
+    D = datos;
+    $('bloqueo').hidden = true;
+    $('tablero').hidden = false;
+    $('actualizado').textContent = 'Datos actualizados el ' + fechaLarga(D.exportado.slice(0, 10)) + ' a las ' + D.exportado.slice(11, 16) + ' h.';
+    $('f-periodo').value = S.periodo;
+    $('f-local').value = S.local;
+    const cambiar = () => { S.periodo = $('f-periodo').value; S.local = $('f-local').value; try { localStorage.setItem('ps-filtros', JSON.stringify(S)); } catch (e) {} render(); };
+    $('f-periodo').addEventListener('change', cambiar);
+    $('f-local').addEventListener('change', cambiar);
+    document.querySelectorAll('#f-comp button').forEach((b) => b.addEventListener('click', () => { S.comp = +b.dataset.comp; cambiar(); }));
+    let t; window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(render, 150); });
+    render();
+  }
+
+  // Datos con contraseña: AES-256-CBC con clave derivada por PBKDF2-SHA256.
+  const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  async function descifrar(c, clave) {
+    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(clave), 'PBKDF2', false, ['deriveKey']);
+    const key = await crypto.subtle.deriveKey({name: 'PBKDF2', salt: b64(c.salt), iterations: c.iter, hash: 'SHA-256'}, base, {name: 'AES-CBC', length: 256}, false, ['decrypt']);
+    const plano = await crypto.subtle.decrypt({name: 'AES-CBC', iv: b64(c.iv)}, key, b64(c.ct));
+    return JSON.parse(new TextDecoder().decode(plano));
+  }
+
+  if (DATOS && DATOS.cifrado) {
+    $('bloqueo').hidden = false;
+    const intentar = async (clave, guardar) => {
+      try { const d = await descifrar(DATOS.cifrado, clave); if (guardar) { try { localStorage.setItem('ps-clave', clave); } catch (e) {} } iniciar(d); return true; }
+      catch (e) { return false; }
+    };
+    const guardada = (() => { try { return localStorage.getItem('ps-clave'); } catch (e) { return null; } })();
+    if (guardada) intentar(guardada, false).then((ok) => { if (!ok) { try { localStorage.removeItem('ps-clave'); } catch (e) {} } });
+    $('bloqueo').addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      $('clave-error').hidden = await intentar($('clave').value, true);
+    });
+  } else if (DATOS) {
+    iniciar(DATOS);
+  }
+})();
+</script>
+</body>
+</html>

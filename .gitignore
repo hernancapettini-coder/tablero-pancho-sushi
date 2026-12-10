@@ -1,0 +1,7 @@
+# No se suben a GitHub: datos de ventas, páginas armadas, registros y respaldos
+datos/
+sitio/
+sitio.zip
+registro.log
+ultima-subida.txt
+respaldo-*.json

@@ -1,0 +1,28 @@
+# Actualiza el tablero de ventas de Pancho Sushi en Netlify cada hora, de 12 a 2 h (hora de Argentina).
+# GitHub usa la hora UTC: 15 a 23 UTC = 12 a 20 h y 0 a 5 UTC = 21 a 2 h de Argentina.
+# GitHub puede demorar unos minutos el arranque de cada corrida.
+name: Actualizar tablero
+
+on:
+  schedule:
+    - cron: "0 15-23 * * *"
+    - cron: "0 0-5 * * *"
+  workflow_dispatch: # permite correrlo a mano desde la pestaña Actions
+
+concurrency:
+  group: tablero
+  cancel-in-progress: false
+
+jobs:
+  actualizar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sacar las ventas de Odoo y subir el tablero
+        shell: pwsh
+        env:
+          ODOO_API_KEY: ${{ secrets.ODOO_API_KEY }}
+          NETLIFY_TOKEN: ${{ secrets.NETLIFY_TOKEN }}
+          TABLERO_CLAVE: ${{ secrets.TABLERO_CLAVE }}
+        run: ./actualizar-tablero.ps1
