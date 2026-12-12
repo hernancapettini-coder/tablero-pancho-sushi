@@ -1,11 +1,10 @@
-﻿# Actualiza el tablero de ventas de Pancho Sushi publicado en Netlify. No usa Claude.
-# Lo corre la tarea programada de Windows "Actualizar tablero Pancho Sushi" (cada hora de 12 a 2 h).
+﻿# Arma el tablero de ventas de Pancho Sushi. No usa Claude.
+# Lo corre GitHub (.github/workflows/actualizar-tablero.yml), que después publica la carpeta sitio en GitHub Pages.
 # 1. Saca las ventas de Odoo con exportar-ventas.ps1 (solo lectura).
-# 2. Arma la página (sitio\index.html) a partir de plantilla.html con los datos adentro.
-#    Si existe la variable de Windows TABLERO_CLAVE, los datos van cifrados con esa contraseña.
-# 3. Si hubo ventas nuevas, sube la página a Netlify con la clave de la variable NETLIFY_TOKEN.
-# Las claves NO se guardan en ningún archivo. Todo queda anotado en registro.log.
-
+# 2. Arma la página (sitio\index.html) a partir de plantilla.html, con los datos cifrados con TABLERO_CLAVE.
+# Corrido en la computadora solo arma la página: no publica nada.
+# El repositorio es público: nunca publicar datos sin cifrar ni mostrar cifras de ventas en los mensajes.
+# Las claves NO se guardan en ningún archivo.
 $ErrorActionPreference = "Stop"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
@@ -26,8 +25,6 @@ $carpeta = $PSScriptRoot
 $datos = Join-Path $carpeta "datos"
 $sitio = Join-Path $carpeta "sitio"
 $registro = Join-Path $carpeta "registro.log"
-$firmaArchivo = Join-Path $carpeta "ultima-subida.txt"
-$sitioArchivo = Join-Path $carpeta "netlify-sitio.txt"
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 
 function Write-Registro($texto) {
@@ -55,25 +52,18 @@ try {
     $i = $t.IndexOf('"rows":') + 7
     $partes[$n] = $t.Substring($i, $t.IndexOf(',"meta":') - $i)
   }
-  $filas = $partes.pedidos + $partes.lineas + $partes.pagos
-  $sha = [Security.Cryptography.SHA256]::Create()
   $clave = Get-Variable2 "TABLERO_CLAVE"
+  if ($clave) { $clave = $clave.Trim() }
+  if (-not $clave) { throw "Falta TABLERO_CLAVE: no se arma la página sin contraseña." }
+  if ($env:GITHUB_ACTIONS -and $clave.Length -lt 14) { throw "TABLERO_CLAVE es muy corta: usar 14 caracteres o más." }
   $plantilla = [IO.File]::ReadAllText((Join-Path $carpeta "plantilla.html"), [Text.Encoding]::UTF8)
-  # La firma cambia si hay ventas nuevas, si cambia la contraseña o si cambia el diseño de la página.
-  $firma = [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($filas + [string]$clave + $plantilla))).Replace("-", "")
-  $publicado = Test-Path $sitioArchivo
-  if ($publicado -and (Test-Path $firmaArchivo) -and ((Get-Content $firmaArchivo -Raw).Trim() -eq $firma)) {
-    Write-Registro "Sin ventas nuevas: no se subió nada ($res)"
-    exit 0
-  }
-
   $ahora = (Get-Date).ToUniversalTime().AddHours(-3).ToString("yyyy-MM-dd HH:mm")
   $json = '{"exportado":"' + $ahora + '","pedidos":' + $partes.pedidos + ',"lineas":' + $partes.lineas + ',"pagos":' + $partes.pagos + '}'
 
   if ($clave) {
     $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
     $salt = New-Object byte[] 16; $rng.GetBytes($salt)
-    $iter = 200000
+    $iter = 600000
     $kdf = New-Object Security.Cryptography.Rfc2898DeriveBytes($clave, $salt, $iter, [Security.Cryptography.HashAlgorithmName]::SHA256)
     $aes = [Security.Cryptography.Aes]::Create()
     $aes.KeySize = 256; $aes.Mode = "CBC"; $aes.Padding = "PKCS7"
@@ -87,27 +77,8 @@ try {
   New-Item -ItemType Directory -Force $sitio | Out-Null
   [IO.File]::WriteAllText((Join-Path $sitio "index.html"), $html, $utf8)
 
-  # 3. Subir a Netlify
-  $token = Get-Variable2 "NETLIFY_TOKEN"
-  if ($token) { $token = $token.Trim() }
-  if (-not $token) { Write-Registro "Página armada en sitio\index.html, pero no se subió: falta la variable NETLIFY_TOKEN ($res)"; exit 0 }
-  $h = @{ Authorization = "Bearer $token" }
-  if (-not $publicado) {
-    $nombre = "pancho-sushi-ventas-" + -join ((48..57) + (97..122) | Get-Random -Count 6 | ForEach-Object { [char]$_ })
-    $s = Invoke-RestMethod -Method Post -Uri "https://api.netlify.com/api/v1/sites" -Headers $h -ContentType "application/json" -Body ('{"name":"' + $nombre + '"}')
-    Set-Content -Path $sitioArchivo -Value ($s.id + "`r`n" + $s.ssl_url) -Encoding ASCII
-    Write-Registro "Sitio creado en Netlify: $($s.ssl_url)"
-  }
-  $idSitio = (Get-Content $sitioArchivo)[0].Trim()
-  # Se avisa a Netlify qué archivo va (por su huella SHA1) y después se sube solo si lo pide.
-  $bytes = [IO.File]::ReadAllBytes((Join-Path $sitio "index.html"))
-  $sha1 = ([BitConverter]::ToString([Security.Cryptography.SHA1]::Create().ComputeHash($bytes))).Replace("-", "").ToLower()
-  $d = Invoke-RestMethod -Method Post -Uri "https://api.netlify.com/api/v1/sites/$idSitio/deploys" -Headers $h -ContentType "application/json" -Body ('{"files":{"/index.html":"' + $sha1 + '"}}')
-  if (@($d.required) -contains $sha1) {
-    Invoke-RestMethod -Method Put -Uri "https://api.netlify.com/api/v1/deploys/$($d.id)/files/index.html" -Headers $h -ContentType "application/octet-stream" -Body $bytes | Out-Null
-  }
-  Set-Content -Path $firmaArchivo -Value $firma -Encoding ASCII
-  Write-Registro "Tablero subido a Netlify (estado: $($d.state)) ($res)"
+  # En GitHub los mensajes son públicos: ahí no se muestran las cantidades.
+  if ($env:GITHUB_ACTIONS) { Write-Registro "Página armada" } else { Write-Registro "Página armada en sitio\index.html ($res)" }
 } catch {
   Write-Registro ("ERROR: " + $_.Exception.Message)
   exit 1

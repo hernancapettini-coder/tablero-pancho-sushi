@@ -1,8 +1,14 @@
-# Actualiza el tablero de ventas de Pancho Sushi. Sin horario propio: se corre a mano o por aviso externo.
+# Actualiza el tablero de ventas de Pancho Sushi y lo publica en GitHub Pages.
+# Sin horario propio: se corre a mano o por aviso externo.
 name: Actualizar tablero
 
 on:
   workflow_dispatch: # permite correrlo a mano desde la pestaña Actions
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
 
 concurrency:
   group: tablero
@@ -12,12 +18,21 @@ jobs:
   actualizar:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.publicar.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-      - name: Sacar las ventas de Odoo y subir el tablero
+      - uses: actions/checkout@v5
+      - name: Sacar las ventas de Odoo y armar el tablero cifrado
         shell: pwsh
         env:
           ODOO_API_KEY: ${{ secrets.ODOO_API_KEY }}
-          NETLIFY_TOKEN: ${{ secrets.NETLIFY_TOKEN }}
           TABLERO_CLAVE: ${{ secrets.TABLERO_CLAVE }}
         run: ./actualizar-tablero.ps1
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: sitio
+          retention-days: 1
+      - name: Publicar en GitHub Pages
+        id: publicar
+        uses: actions/deploy-pages@v4
