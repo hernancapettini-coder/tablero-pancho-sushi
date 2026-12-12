@@ -1,13 +1,7 @@
-# Actualiza el tablero de ventas de Pancho Sushi en Netlify cada hora, de 12 a 2 h (hora de Argentina).
-# GitHub usa la hora UTC: 15 a 23 UTC = 12 a 20 h y 0 a 5 UTC = 21 a 2 h de Argentina.
-# Corre en el minuto 7 de cada hora: en punto GitHub está más cargado y a veces descarta las corridas.
-# GitHub puede demorar unos minutos el arranque de cada corrida.
+# Actualiza el tablero de ventas de Pancho Sushi. Sin horario propio: se corre a mano o por aviso externo.
 name: Actualizar tablero
 
 on:
-  schedule:
-    - cron: "7 15-23 * * *"
-    - cron: "7 0-5 * * *"
   workflow_dispatch: # permite correrlo a mano desde la pestaña Actions
 
 concurrency:
