@@ -33,6 +33,13 @@ jobs:
         with:
           path: sitio
           retention-days: 1
+      # GitHub Pages a veces deja de reemplazar la página si todas las publicaciones llevan
+      # la misma versión (la del último cambio en el repo). Cada corrida usa una marca propia.
+      - name: Marca única para esta publicación
+        id: marca
+        run: echo "version=$(openssl rand -hex 20)" >> "$GITHUB_OUTPUT"
       - name: Publicar en GitHub Pages
         id: publicar
         uses: actions/deploy-pages@v4
+        env:
+          GITHUB_SHA: ${{ steps.marca.outputs.version }}
