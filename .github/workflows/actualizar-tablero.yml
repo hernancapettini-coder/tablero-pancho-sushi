@@ -30,16 +30,38 @@ jobs:
           TABLERO_CLAVE: ${{ secrets.TABLERO_CLAVE }}
         run: ./actualizar-tablero.ps1
       - uses: actions/upload-pages-artifact@v4
+        id: artefacto
         with:
           path: sitio
           retention-days: 1
-      # GitHub Pages a veces deja de reemplazar la página si todas las publicaciones llevan
-      # la misma versión (la del último cambio en el repo). Cada corrida usa una marca propia.
-      - name: Marca única para esta publicación
-        id: marca
-        run: echo "version=$(openssl rand -hex 20)" >> "$GITHUB_OUTPUT"
+      # GitHub Pages deja de reemplazar la página cuando varias publicaciones llevan la misma
+      # versión (actions/deploy-pages usa siempre la del último cambio en el repo, y el repo casi
+      # no cambia). Por eso se publica llamando a GitHub directamente, con una versión por corrida.
       - name: Publicar en GitHub Pages
         id: publicar
-        uses: actions/deploy-pages@v4
+        uses: actions/github-script@v7
         env:
-          GITHUB_SHA: ${{ steps.marca.outputs.version }}
+          ARTEFACTO: ${{ steps.artefacto.outputs.artifact_id }}
+        with:
+          script: |
+            const version = `${context.sha}-${context.runId}-${context.runAttempt}`;
+            const { owner, repo } = context.repo;
+            const r = await github.request('POST /repos/{owner}/{repo}/pages/deployments', {
+              owner, repo,
+              artifact_id: Number(process.env.ARTEFACTO),
+              pages_build_version: version,
+              oidc_token: await core.getIDToken()
+            });
+            core.info(`Publicación creada con versión ${version}`);
+            const id = r.data.id || version;
+            for (let i = 0; i < 60; i++) {
+              await new Promise((ok) => setTimeout(ok, 5000));
+              const e = await github.request('GET /repos/{owner}/{repo}/pages/deployments/{id}', { owner, repo, id });
+              const estado = e.data.status;
+              if (estado === 'succeed') { core.info('Página publicada.'); core.setOutput('page_url', r.data.page_url); return; }
+              if (['deployment_failed', 'deployment_perms_error', 'deployment_content_failed', 'deployment_cancelled', 'deployment_lost'].includes(estado)) {
+                core.setFailed(`GitHub Pages no publicó la página: ${estado}`); return;
+              }
+              core.info(`Estado: ${estado}`);
+            }
+            core.setFailed('GitHub Pages tardó demasiado en publicar la página.');
