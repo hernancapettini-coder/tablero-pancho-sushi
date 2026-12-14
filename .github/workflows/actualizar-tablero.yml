@@ -6,7 +6,7 @@ on:
   workflow_dispatch: # permite correrlo a mano desde la pestaña Actions
 
 permissions:
-  contents: read
+  contents: write # para la rama publicaciones (ver el paso de publicar)
   pages: write
   id-token: write
 
@@ -30,9 +30,49 @@ jobs:
           TABLERO_CLAVE: ${{ secrets.TABLERO_CLAVE }}
         run: ./actualizar-tablero.ps1
       - uses: actions/upload-pages-artifact@v4
+        id: artefacto
         with:
           path: sitio
           retention-days: 1
+      # GitHub Pages deja de reemplazar la página cuando varias publicaciones llevan la misma
+      # versión, y actions/deploy-pages usa siempre el último cambio de main (que casi no cambia).
+      # La versión tiene que ser un cambio que exista en el repo: por eso cada corrida crea un
+      # cambio vacío en la rama "publicaciones" (encima de main, sin acumularse) y publica con ese.
       - name: Publicar en GitHub Pages
         id: publicar
-        uses: actions/deploy-pages@v4
+        uses: actions/github-script@v7
+        env:
+          ARTEFACTO: ${{ steps.artefacto.outputs.artifact_id }}
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const base = await github.rest.git.getCommit({ owner, repo, commit_sha: context.sha });
+            const marca = await github.rest.git.createCommit({
+              owner, repo, tree: base.data.tree.sha, parents: [context.sha],
+              message: `Publicación del tablero (corrida ${context.runId}, ${new Date().toISOString()})`
+            });
+            const version = marca.data.sha;
+            try {
+              await github.rest.git.updateRef({ owner, repo, ref: 'heads/publicaciones', sha: version, force: true });
+            } catch (e) {
+              await github.rest.git.createRef({ owner, repo, ref: 'refs/heads/publicaciones', sha: version });
+            }
+            const r = await github.request('POST /repos/{owner}/{repo}/pages/deployments', {
+              owner, repo,
+              artifact_id: Number(process.env.ARTEFACTO),
+              pages_build_version: version,
+              oidc_token: await core.getIDToken()
+            });
+            core.info(`Publicación creada con versión ${version}`);
+            const id = r.data.id || version;
+            for (let i = 0; i < 60; i++) {
+              await new Promise((ok) => setTimeout(ok, 5000));
+              const e = await github.request('GET /repos/{owner}/{repo}/pages/deployments/{id}', { owner, repo, id });
+              const estado = e.data.status;
+              if (estado === 'succeed') { core.info('Página publicada.'); core.setOutput('page_url', r.data.page_url); return; }
+              if (['deployment_failed', 'deployment_perms_error', 'deployment_content_failed', 'deployment_cancelled', 'deployment_lost'].includes(estado)) {
+                core.setFailed(`GitHub Pages no publicó la página: ${estado}`); return;
+              }
+              core.info(`Estado: ${estado}`);
+            }
+            core.setFailed('GitHub Pages tardó demasiado en publicar la página.');
